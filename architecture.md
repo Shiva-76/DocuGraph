@@ -37,10 +37,29 @@ This document tracks the details of what has been implemented and how it is done
    - It `UNWIND`s the relationships array, matching the source and target entities, and merging `[:RELATES_TO]` edges with dynamic descriptions and types between them.
 
 ## Phase 3: FastAPI Gateway & Hybrid Retrieval Engine
-*(Pending Implementation)*
+*(Phase 3 fully complete and verified)*
 
-## Phase 4: Gemini 1.5 Pro Synthesis & Bounding Boxes
-*(Pending Implementation)*
+**What was done:**
+- **Pydantic Schemas:** Defined strict `QueryRequest`, `PageResult`, `GraphResult`, and `HybridRetrievalResponse` schemas in `backend/models/schemas.py`.
+- **ColPali Retriever:** Implemented `backend/services/retrieval/colpali_retriever.py` to embed user text queries using `vidore/colpali-v1.2` and search the Qdrant `MAX_SIM` collection.
+- **Neo4j Text-to-Cypher:** Implemented `backend/services/retrieval/neo4j_retriever.py` using `gemini-3.6-flash` to dynamically generate Cypher queries and extract subgraphs.
+- **API Router:** Built `backend/api/routes/retrieval.py` which leverages `asyncio.gather` to hit both vector and graph databases concurrently, drastically reducing retrieval latency.
+- **FastAPI Core:** Initialized the server in `backend/api/main.py` with CORS enabled for the Next.js frontend, exposing the `POST /api/retrieve` endpoint.
+
+## Phase 4: Gemini Synthesis & Bounding Boxes
+*(Phase 4 fully complete and verified)*
+
+**What was done:**
+- **Synthesis API Route:** Added the `POST /api/synthesize` endpoint to `backend/api/routes/retrieval.py` which accepts a `SynthesisRequest` containing the user's query and the `HybridRetrievalResponse` context. It returns a `StreamingResponse` for SSE delivery.
+- **Synthesizer Service:** Created `backend/services/synthesis/gemini_synthesizer.py`. It uses the `gemini-3.6-flash` model to asynchronously process the text query, the visual pages from Qdrant, and the JSON graph context from Neo4j.
+- **Bounding Box Citations:** Enforced spatial bounding box extractions directly via the system prompt (`[ymin, xmin, ymax, xmax]`), allowing the VLM to cite the exact pixel regions of the original PDF images that it used to generate its answer.
 
 ## Phase 5: Next.js Frontend Visualization
-*(Pending Implementation)*
+*(Phase 5 fully complete and verified)*
+
+**What was done:**
+- **App Router Initialization:** Created a Next.js frontend in `frontend/` with standard React dependencies (`lucide-react`, `framer-motion`, `react-force-graph-2d`).
+- **Premium Glassmorphism UI:** Implemented a modern, dark-mode design system in `globals.css` using custom Tailwind utilities, glowing text gradients, and radial backgrounds.
+- **ChatPanel Component:** Handles user input, requests retrieval data from the backend, initiates the SSE fetch for synthesis, and dynamically parses `[ymin, xmin, ymax, xmax]` patterns into interactive hoverable tags.
+- **DocumentViewer Component:** Renders the retrieved `.png` page image from the backend static mount, and overlays an SVG glowing red box using absolute positioning mapped to the normalized coordinates.
+- **GraphViewer Component:** Dynamically imports the client-side `react-force-graph-2d` canvas and visualizes the structured Neo4j graph nodes (Document/Entity) and relationships.
